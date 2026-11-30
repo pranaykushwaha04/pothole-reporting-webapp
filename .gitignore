@@ -15,6 +15,7 @@ weights/potholenet_v1/.cache/
 # Runtime database & user uploads/outputs
 bharatpothole.db
 reports.json
+*.pem
 static/uploads/*
 static/annotated/*
 !static/uploads/.gitkeep

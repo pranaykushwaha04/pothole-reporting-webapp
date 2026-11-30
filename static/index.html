@@ -102,6 +102,7 @@
             <input type="number" step="any" id="lonInput" value="77.2090" required />
           </div>
         </div>
+        <button type="button" id="useGpsBtn" class="auth-btn secondary" style="width:100%;margin-top:8px;" onclick="useBrowserGps()">Use My Current GPS</button>
 
         <label>Confidence Threshold (<span id="confVal">0.25</span>)</label>
         <input type="range" id="confInput" min="0.10" max="0.70" step="0.05" value="0.25" />
@@ -226,6 +227,41 @@
 
     document.getElementById('photoInput').addEventListener('change', inspectFiles);
     document.getElementById('gpsLogInput').addEventListener('change', inspectFiles);
+
+    function useBrowserGps() {
+      const st = document.getElementById('gpsStatus');
+      const btn = document.getElementById('useGpsBtn');
+      if (!navigator.geolocation) {
+        st.className = 'gps-badge gps-warn';
+        st.textContent = 'Geolocation is not supported by this browser.';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Getting GPS...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lon = pos.coords.longitude.toFixed(6);
+          const acc = Math.round(pos.coords.accuracy || 0);
+          document.getElementById('latInput').value = lat;
+          document.getElementById('lonInput').value = lon;
+          st.className = 'gps-badge gps-ok';
+          st.textContent = `Browser GPS captured: ${lat}, ${lon}` + (acc ? ` (±${acc}m)` : '');
+          map.setView([lat, lon], 17);
+          if (draftMarker) map.removeLayer(draftMarker);
+          draftMarker = L.marker([lat, lon]).addTo(map).bindPopup(`Live GPS (±${acc}m)`).openPopup();
+          btn.disabled = false;
+          btn.textContent = 'Use My Current GPS';
+        },
+        (err) => {
+          st.className = 'gps-badge gps-warn';
+          st.textContent = `Could not get browser GPS (${err.message}). Make sure you are on HTTPS or localhost and allow location.`;
+          btn.disabled = false;
+          btn.textContent = 'Use My Current GPS';
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
 
     let currentUser = null;
     let onlyMine = false;
