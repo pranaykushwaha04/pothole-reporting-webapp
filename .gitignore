@@ -1,0 +1,21 @@
+# Virtual environment & Python cache
+.venv/
+__pycache__/
+*.pyc
+.ultralytics/
+
+# Image dataset (large)
+cache/
+
+# Training runs & base weights
+runs/
+weights/yolov8s.pt
+weights/potholenet_v1/.cache/
+
+# Runtime database & user uploads/outputs
+bharatpothole.db
+reports.json
+static/uploads/*
+static/annotated/*
+!static/uploads/.gitkeep
+!static/annotated/.gitkeep

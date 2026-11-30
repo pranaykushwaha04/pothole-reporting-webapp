@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bharat Pothole Reporting Platform</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; }
+    header { padding: 14px 24px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.2rem; color: #f8fafc; }
+    header span { font-size: 0.85rem; color: #94a3b8; }
+    .container { display: grid; grid-template-columns: 390px 1fr; gap: 16px; padding: 16px; height: calc(100vh - 58px); }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; overflow-y: auto; }
+    .right-col { display: grid; grid-template-rows: 1fr 270px; gap: 16px; min-height: 0; }
+    #map { width: 100%; height: 100%; border-radius: 10px; border: 1px solid #334155; }
+    label { display: block; font-size: 0.82rem; color: #94a3b8; margin: 10px 0 4px; }
+    input, textarea, button { width: 100%; padding: 9px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.9rem; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button.primary { margin-top: 14px; background: #2563eb; border: none; font-weight: 600; cursor: pointer; padding: 11px; }
+    button.primary:hover { background: #1d4ed8; }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    .gps-badge { margin-top: 8px; font-size: 0.78rem; padding: 7px 9px; border-radius: 6px; background: #0f172a; color: #38bdf8; border: 1px solid #334155; line-height: 1.35; }
+    .gps-warn { color: #fbbf24; border-color: #78350f; }
+    .gps-ok { color: #4ade80; border-color: #14532d; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat { background: #0f172a; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #334155; }
+    .stat strong { display: block; font-size: 1.25rem; color: #f8fafc; }
+    .stat small { color: #94a3b8; font-size: 0.75rem; }
+    .reports-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; display: flex; gap: 10px; align-items: center; }
+    .card img { width: 92px; height: 70px; object-fit: cover; border-radius: 6px; cursor: pointer; border: 1px solid #475569; }
+    .card-info { font-size: 0.8rem; flex: 1; }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .High { background: #7f1d1d; color: #fecaca; }
+    .Moderate { background: #78350f; color: #fde68a; }
+    .Low { background: #14532d; color: #bbf7d0; }
+    .None { background: #334155; color: #cbd5e1; }
+    .del-btn { width: auto; padding: 3px 7px; font-size: 0.72rem; background: transparent; border: 1px solid #475569; color: #94a3b8; cursor: pointer; margin-top: 4px; }
+    .preview-box { margin-top: 12px; text-align: center; }
+    .preview-box img { max-width: 100%; max-height: 210px; border-radius: 8px; border: 1px solid #334155; }
+    .frames-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; max-height: 280px; overflow-y: auto; }
+    .frame-item { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 5px; text-align: left; font-size: 0.72rem; }
+    .frame-item img { width: 100%; height: 96px; object-fit: cover; border-radius: 4px; cursor: pointer; display: block; }
+    .frame-item .frame-meta { margin-top: 4px; display: flex; justify-content: space-between; align-items: center; color: #cbd5e1; }
+    .frames-modal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; max-height: 68vh; overflow-y: auto; margin-top: 10px; }
+    .frames-modal-grid .frame-item img { height: 145px; }
+    .auth-bar { display: flex; align-items: center; gap: 10px; }
+    .auth-btn { width: auto; padding: 7px 14px; font-size: 0.84rem; border-radius: 6px; cursor: pointer; background: #2563eb; border: none; color: #fff; font-weight: 600; }
+    .auth-btn.secondary { background: #0f172a; border: 1px solid #475569; color: #cbd5e1; }
+    .user-pill { font-size: 0.82rem; color: #38bdf8; background: #0f172a; border: 1px solid #334155; padding: 5px 10px; border-radius: 999px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; justify-content: space-between; }
+    .tab-btns { display: flex; gap: 6px; }
+    .tab-btn { width: auto; padding: 5px 10px; font-size: 0.78rem; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; cursor: pointer; }
+    .tab-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); display: none; align-items: center; justify-content: center; z-index: 2000; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 360px; max-width: 92vw; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .modal h3 { margin: 0 0 12px; }
+    .modal-error { color: #fca5a5; font-size: 0.8rem; margin-top: 8px; min-height: 18px; }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; height: auto; } #map { height: 350px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Bharat Pothole Reporting Platform</h1>
+      <span>Phone GPS Photo / Video (max 20s) &rarr; Server AI Verification &rarr; Live Map</span>
+    </div>
+    <div class="auth-bar" id="authBar">
+      <button class="auth-btn" onclick="openAuthModal('login')">Sign In / Register</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="panel">
+      <div class="stats">
+        <div class="stat"><strong id="statTotal">0</strong><small>Total Reports</small></div>
+        <div class="stat"><strong id="statVerified">0</strong><small>AI Verified</small></div>
+        <div class="stat"><strong id="statHigh">0</strong><small>High Severity</small></div>
+      </div>
+
+      <h3 style="margin: 8px 0 4px;">Upload Phone Photo or Video</h3>
+      <form id="reportForm">
+        <label>1. Phone Photo or Video (max 20s: .mp4, .mov, .avi, .webm)</label>
+        <input type="file" id="photoInput" accept="image/*,video/mp4,video/quicktime,video/x-msvideo,video/webm,.mp4,.mov,.avi,.mkv,.webm" required />
+
+        <label>2. GPS Logger File (Optional .gpx or .csv)</label>
+        <input type="file" id="gpsLogInput" accept=".gpx,.csv" />
+
+        <div id="gpsStatus" class="gps-badge">Upload a phone photo (with EXIF GPS) or attach a .gpx/.csv GPS log.</div>
+
+        <div class="row">
+          <div>
+            <label>Latitude</label>
+            <input type="number" step="any" id="latInput" value="28.6139" required />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input type="number" step="any" id="lonInput" value="77.2090" required />
+          </div>
+        </div>
+
+        <label>Confidence Threshold (<span id="confVal">0.25</span>)</label>
+        <input type="range" id="confInput" min="0.10" max="0.70" step="0.05" value="0.25" />
+
+        <label>Location Note (Optional)</label>
+        <textarea id="notesInput" rows="2" placeholder="e.g. Near main gate, outer ring road"></textarea>
+
+        <button type="submit" class="primary" id="submitBtn">Send Report to Server</button>
+      </form>
+
+      <div id="latestResult" class="preview-box"></div>
+    </div>
+
+    <div class="right-col">
+      <div id="map"></div>
+      <div class="panel">
+        <div class="tabs">
+          <h3 style="margin: 0;">Reported Potholes</h3>
+          <div class="tab-btns">
+            <button class="tab-btn active" id="tabAll" onclick="setFilter(false)">All Reports</button>
+            <button class="tab-btn" id="tabMine" onclick="setFilter(true)" style="display:none;">My Reports</button>
+          </div>
+        </div>
+        <div id="reportsList" class="reports-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <div class="tabs">
+        <h3 id="authTitle">Sign In</h3>
+        <div class="tab-btns">
+          <button type="button" class="tab-btn active" id="authTabLogin" onclick="switchAuthMode('login')">Login</button>
+          <button type="button" class="tab-btn" id="authTabReg" onclick="switchAuthMode('register')">Register</button>
+        </div>
+      </div>
+      <form id="authForm">
+        <div id="regEmailWrap" style="display:none;">
+          <label>Email</label>
+          <input type="email" id="authEmail" placeholder="you@example.com" />
+        </div>
+        <label id="authIdentLabel">Username or Email</label>
+        <input type="text" id="authIdent" required placeholder="username" />
+        <label>Password</label>
+        <input type="password" id="authPass" required minlength="6" placeholder="Min 6 characters" />
+        <div class="modal-error" id="authError"></div>
+        <div class="row" style="margin-top:12px;">
+          <button type="button" class="auth-btn secondary" onclick="closeAuthModal()">Cancel</button>
+          <button type="submit" class="auth-btn" id="authSubmitBtn">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const map = L.map('map').setView([28.6139, 77.2090], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+    let draftMarker = null;
+
+    map.on('click', (e) => {
+      const lat = e.latlng.lat.toFixed(6);
+      const lon = e.latlng.lng.toFixed(6);
+      document.getElementById('latInput').value = lat;
+      document.getElementById('lonInput').value = lon;
+      const st = document.getElementById('gpsStatus');
+      st.className = 'gps-badge';
+      st.textContent = `Selected on map: ${lat}, ${lon}`;
+      if (draftMarker) map.removeLayer(draftMarker);
+      draftMarker = L.marker([lat, lon]).addTo(map).bindPopup('Selected Report Location').openPopup();
+    });
+
+    document.getElementById('confInput').addEventListener('input', (e) => {
+      document.getElementById('confVal').textContent = e.target.value;
+    });
+
+    async function inspectFiles() {
+      const file = document.getElementById('photoInput').files[0];
+      const gpsLog = document.getElementById('gpsLogInput').files[0];
+      if (!file) return;
+
+      const fd = new FormData();
+      fd.append('file', file);
+      if (gpsLog) fd.append('gps_log', gpsLog);
+
+      const res = await fetch('/api/extract-gps', { method: 'POST', body: fd });
+      const data = await res.json();
+      const st = document.getElementById('gpsStatus');
+
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = false;
+
+      if (data.is_video && data.duration_sec !== null && data.duration_sec > (data.max_video_seconds || 20)) {
+        st.className = 'gps-badge gps-warn';
+        st.textContent = `Video is ${data.duration_sec}s — exceeds the 20s maximum. Please trim and re-upload.`;
+        submitBtn.disabled = true;
+        return;
+      }
+
+      if (data.found) {
+        document.getElementById('latInput').value = data.latitude;
+        document.getElementById('lonInput').value = data.longitude;
+        st.className = 'gps-badge gps-ok';
+        const src = data.gps_source === 'gps_log' ? 'Matched from GPS Logger file' : 'EXIF GPS detected in photo';
+        st.textContent = `${src}: ${data.latitude}, ${data.longitude}` + (data.timestamp ? ` (${data.timestamp})` : '');
+        map.setView([data.latitude, data.longitude], 16);
+        if (draftMarker) map.removeLayer(draftMarker);
+        draftMarker = L.marker([data.latitude, data.longitude]).addTo(map).bindPopup('Photo GPS Location').openPopup();
+      } else if (data.is_video) {
+        st.className = 'gps-badge';
+        const durText = data.duration_sec !== null ? `${data.duration_sec}s / 20s max` : 'max 20s';
+        st.textContent = `Video ready (${durText}). Attach a .gpx/.csv log or click the map for location.`;
+      } else {
+        st.className = 'gps-badge gps-warn';
+        st.textContent = `No EXIF GPS in file (${data.debug || 'stripped'}). Attach a .gpx/.csv log or click the map.`;
+      }
+    }
+
+    document.getElementById('photoInput').addEventListener('change', inspectFiles);
+    document.getElementById('gpsLogInput').addEventListener('change', inspectFiles);
+
+    let currentUser = null;
+    let onlyMine = false;
+    let authMode = 'login';
+
+    function openAuthModal(mode = 'login') {
+      switchAuthMode(mode);
+      document.getElementById('authError').textContent = '';
+      document.getElementById('authModal').classList.add('open');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.remove('open');
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('authTitle').textContent = isReg ? 'Create Account' : 'Sign In';
+      document.getElementById('authSubmitBtn').textContent = isReg ? 'Register' : 'Sign In';
+      document.getElementById('regEmailWrap').style.display = isReg ? 'block' : 'none';
+      document.getElementById('authEmail').required = isReg;
+      document.getElementById('authIdentLabel').textContent = isReg ? 'Username' : 'Username or Email';
+      document.getElementById('authTabLogin').classList.toggle('active', !isReg);
+      document.getElementById('authTabReg').classList.toggle('active', isReg);
+    }
+
+    async function refreshAuth() {
+      const res = await fetch('/api/auth/me');
+      const data = await res.json();
+      currentUser = data.user || null;
+      const bar = document.getElementById('authBar');
+      const tabMine = document.getElementById('tabMine');
+      if (currentUser) {
+        bar.innerHTML = `
+          <span class="user-pill">@${currentUser.username}</span>
+          <button class="auth-btn secondary" onclick="logout()">Logout</button>
+        `;
+        tabMine.style.display = 'inline-block';
+      } else {
+        bar.innerHTML = `<button class="auth-btn" onclick="openAuthModal('login')">Sign In / Register</button>`;
+        tabMine.style.display = 'none';
+        onlyMine = false;
+        document.getElementById('tabAll').classList.add('active');
+        tabMine.classList.remove('active');
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      await refreshAuth();
+      await loadReports();
+    }
+
+    function setFilter(mine) {
+      onlyMine = mine;
+      document.getElementById('tabAll').classList.toggle('active', !mine);
+      document.getElementById('tabMine').classList.toggle('active', mine);
+      loadReports();
+    }
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('authError');
+      errEl.textContent = '';
+      const url = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const body = authMode === 'register'
+        ? {
+            username: document.getElementById('authIdent').value.trim(),
+            email: document.getElementById('authEmail').value.trim(),
+            password: document.getElementById('authPass').value,
+          }
+        : {
+            username_or_email: document.getElementById('authIdent').value.trim(),
+            password: document.getElementById('authPass').value,
+          };
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || 'Authentication failed';
+        return;
+      }
+      closeAuthModal();
+      await refreshAuth();
+      await loadReports();
+    });
+
+    function severityColor(sev) {
+      if (sev === 'High') return '#ef4444';
+      if (sev === 'Moderate') return '#f59e0b';
+      if (sev === 'Low') return '#22c55e';
+      return '#94a3b8';
+    }
+
+    async function loadReports() {
+      const res = await fetch(`/api/reports?mine=${onlyMine ? 'true' : 'false'}`);
+      const { reports } = await res.json();
+      markersLayer.clearLayers();
+
+      document.getElementById('statTotal').textContent = reports.length;
+      document.getElementById('statVerified').textContent = reports.filter(r => r.verified).length;
+      document.getElementById('statHigh').textContent = reports.filter(r => r.severity === 'High').length;
+
+      const list = document.getElementById('reportsList');
+      list.innerHTML = '';
+
+      reports.forEach((r) => {
+        const marker = L.circleMarker([r.latitude, r.longitude], {
+          radius: 9,
+          color: severityColor(r.severity),
+          fillColor: severityColor(r.severity),
+          fillOpacity: 0.75
+        }).addTo(markersLayer);
+
+        const tsSummary = r.media_type === 'video'
+          ? (r.detected_ranges && r.detected_ranges.length
+              ? `Detected at: <b>${r.detected_ranges.join(', ')}</b>`
+              : 'No potholes detected in video')
+          : '';
+
+        marker.bindPopup(`
+          <b>${r.verified ? 'Verified Pothole' : 'No Pothole Detected'}</b>${r.media_type === 'video' ? ` (Video ${r.duration_sec ?? ''}s)` : ''}<br/>
+          ${r.username ? `By: <b>@${r.username}</b><br/>` : ''}
+          Severity: <b>${r.severity}</b> | Count: ${r.pothole_count}<br/>
+          ${tsSummary ? `${tsSummary}<br/>` : ''}
+          GPS (${r.gps_source}): ${r.latitude}, ${r.longitude}<br/>
+          ${r.notes ? `Note: ${r.notes}<br/>` : ''}
+          <img src="${r.annotated_url}" style="width:200px;margin-top:6px;border-radius:4px;" />
+        `);
+
+        const framesWithUrl = (r.detection_timestamps || []).filter(d => d.frame_url);
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <img src="${r.annotated_url}" onclick="window.open('${r.annotated_url}', '_blank')" title="Click to view full annotated image" />
+          <div class="card-info">
+            <span class="pill ${r.severity}">${r.severity} (${r.pothole_count})</span>
+            ${r.media_type === 'video' ? `<span class="pill None" style="margin-left:4px;">Video ${r.duration_sec ?? ''}s</span>` : ''}
+            <div style="margin-top:4px;color:#cbd5e1;">${r.latitude}, ${r.longitude}</div>
+            ${tsSummary ? `<div style="color:#38bdf8;font-size:0.74rem;margin-top:2px;">${tsSummary}</div>` : ''}
+            <div style="color:#64748b;font-size:0.72rem;">${r.username ? `@${r.username} &bull; ` : ''}${r.timestamp} &bull; ${r.gps_source}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              ${framesWithUrl.length ? `<button class="del-btn" style="color:#38bdf8;border-color:#1e40af;" onclick='openFramesModal(${JSON.stringify(framesWithUrl)})'>View All ${framesWithUrl.length} Frames</button>` : ''}
+              ${r.is_owner ? `<button class="del-btn" onclick="deleteReport('${r.id}')">Remove</button>` : ''}
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    async function deleteReport(id) {
+      await fetch(`/api/reports/${id}`, { method: 'DELETE' });
+      loadReports();
+    }
+
+    document.getElementById('reportForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      const file = document.getElementById('photoInput').files[0];
+      const gpsLog = document.getElementById('gpsLogInput').files[0];
+      if (!file) return;
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running AI Detection...';
+
+      const fd = new FormData();
+      fd.append('file', file);
+      if (gpsLog) fd.append('gps_log', gpsLog);
+      fd.append('latitude', document.getElementById('latInput').value);
+      fd.append('longitude', document.getElementById('lonInput').value);
+      fd.append('conf', document.getElementById('confInput').value);
+      fd.append('notes', document.getElementById('notesInput').value);
+
+      try {
+        const res = await fetch('/api/report', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+
+        const r = data.report;
+        let videoInfoHtml = '';
+        if (r.media_type === 'video') {
+          const rangesText = r.detected_ranges && r.detected_ranges.length
+            ? r.detected_ranges.join(', ')
+            : 'None';
+          const frames = (r.detection_timestamps || []).filter(d => d.frame_url);
+          const framesHtml = frames.length
+            ? `<div class="frames-grid">${frames.map(d => `
+                <div class="frame-item">
+                  <img src="${d.frame_url}" onclick="window.open('${d.frame_url}', '_blank')" title="Click to open full frame" />
+                  <div class="frame-meta">
+                    <span><b>${d.timestamp}</b></span>
+                    <span class="pill ${d.severity}">${d.severity} (${d.pothole_count})</span>
+                  </div>
+                </div>
+              `).join('')}</div>`
+            : `<img src="${r.annotated_url}" style="margin-top:8px;" />`;
+          videoInfoHtml = `
+            <div style="margin:6px 0;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:6px;text-align:left;font-size:0.78rem;">
+              <div><b>Video Duration:</b> ${r.duration_sec}s &bull; <b>Pothole Frames:</b> ${frames.length}</div>
+              <div><b>Detected Ranges:</b> <span style="color:#38bdf8;">${rangesText}</span></div>
+            </div>
+            ${framesHtml}
+          `;
+        }
+        document.getElementById('latestResult').innerHTML = `
+          <div style="margin-bottom:6px;font-size:0.85rem;">
+            <b>AI Result:</b> ${r.pothole_count} pothole(s) &bull; Severity: <span class="pill ${r.severity}">${r.severity}</span>
+          </div>
+          ${r.media_type === 'video' ? videoInfoHtml : `<img src="${r.annotated_url}" />`}
+        `;
+        map.setView([r.latitude, r.longitude], 16);
+        await loadReports();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Report to Server';
+      }
+    });
+
+    function openFramesModal(frames) {
+      const modal = document.getElementById('framesModal');
+      const grid = document.getElementById('framesModalGrid');
+      document.getElementById('framesModalTitle').textContent = `Detected Pothole Frames (${frames.length})`;
+      grid.innerHTML = frames.map(d => `
+        <div class="frame-item">
+          <img src="${d.frame_url}" onclick="window.open('${d.frame_url}', '_blank')" title="Click to open full frame" />
+          <div class="frame-meta">
+            <span><b>${d.timestamp}</b></span>
+            <span class="pill ${d.severity}">${d.severity} (${d.pothole_count})</span>
+          </div>
+        </div>
+      `).join('');
+      modal.classList.add('open');
+    }
+
+    function closeFramesModal() {
+      document.getElementById('framesModal').classList.remove('open');
+    }
+
+    refreshAuth().then(loadReports);
+  </script>
+  <div id="framesModal" class="modal-backdrop" onclick="if(event.target===this) closeFramesModal()">
+    <div class="modal" style="width:760px;max-width:95vw;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="framesModalTitle" style="margin:0;">Detected Pothole Frames</h3>
+        <button class="auth-btn secondary" style="padding:4px 10px;" onclick="closeFramesModal()">Close</button>
+      </div>
+      <div id="framesModalGrid" class="frames-modal-grid"></div>
+    </div>
+  </div>
+</body>
+</html>
