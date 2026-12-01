@@ -49,6 +49,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 model = YOLO(str(WEIGHTS_PATH))
 
 
+# Convert an EXIF rational tuple or numeric value into a finite float.
 def _ratio_to_float(val) -> float:
     if isinstance(val, tuple) and len(val) == 2:
         if float(val[1]) == 0:
@@ -61,6 +62,7 @@ def _ratio_to_float(val) -> float:
     return res
 
 
+# Convert GPS degrees/minutes/seconds (DMS) and N/S/E/W reference to signed decimal coordinates.
 def _dms_to_decimal(dms, ref: str) -> float:
     degrees = _ratio_to_float(dms[0])
     minutes = _ratio_to_float(dms[1])
@@ -73,6 +75,7 @@ def _dms_to_decimal(dms, ref: str) -> float:
     return round(decimal, 6)
 
 
+# Extract EXIF GPS coordinates, timestamp, and camera model from an image file.
 def extract_photo_metadata(image_path: Path) -> dict:
     meta = {
         "found": False,
@@ -141,6 +144,7 @@ def extract_photo_metadata(image_path: Path) -> dict:
     return meta
 
 
+# Parse an EXIF or ISO-8601 timestamp string into a Unix epoch float.
 def _parse_iso_or_exif_time(ts: Optional[str]) -> Optional[float]:
     if not ts:
         return None
@@ -156,6 +160,7 @@ def _parse_iso_or_exif_time(ts: Optional[str]) -> Optional[float]:
         return None
 
 
+# Parse a .gpx or .csv GPS log and return the coordinates closest to the photo timestamp (or the latest point).
 def match_gps_log(log_bytes: bytes, filename: str, photo_ts: Optional[str]) -> Optional[tuple[float, float]]:
     points: list[tuple[Optional[float], float, float]] = []
     lower = (filename or "").lower()
@@ -200,10 +205,12 @@ def match_gps_log(log_bytes: bytes, filename: str, photo_ts: Optional[str]) -> O
 USE_MYSQL = bool(MYSQL_HOST)
 
 
+# Adapt SQLite '?' placeholders to MySQL '%s' placeholders when MySQL is enabled.
 def _q(sql: str) -> str:
     return sql.replace("?", "%s") if USE_MYSQL else sql
 
 
+# Open and return a database connection (MySQL if MYSQL_HOST is set, otherwise SQLite).
 def db_connect():
     if USE_MYSQL:
         try:
@@ -224,12 +231,14 @@ def db_connect():
     return conn
 
 
+# Convert a database row into a plain Python dictionary, or None if missing.
 def _row_to_dict(row) -> Optional[dict]:
     if row is None:
         return None
     return dict(row)
 
 
+# Format a raw database report row for API responses, parsing JSON fields and setting ownership.
 def _report_from_row(row: dict, current_user_id: Optional[int] = None) -> dict:
     r = dict(row)
     r["verified"] = bool(r.get("verified"))
@@ -239,6 +248,7 @@ def _report_from_row(row: dict, current_user_id: Optional[int] = None) -> dict:
     return r
 
 
+# Create database tables (users, sessions, reports) if missing and migrate legacy reports.json once.
 def init_db() -> None:
     if USE_MYSQL:
         import pymysql
@@ -355,12 +365,14 @@ def init_db() -> None:
 init_db()
 
 
+# Hash a plaintext password with a random 16-byte salt using PBKDF2-HMAC-SHA256.
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
     return f"{salt}${dk.hex()}"
 
 
+# Verify a plaintext password against a stored 'salt$hash' PBKDF2-HMAC-SHA256 string.
 def verify_password(password: str, stored_hash: str) -> bool:
     try:
         salt, hex_dk = stored_hash.split("$", 1)
@@ -370,6 +382,7 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(dk.hex(), hex_dk)
 
 
+# Generate a random session token, store it in the sessions table, and return it.
 def create_session(user_id: int) -> str:
     token = secrets.token_urlsafe(32)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -383,6 +396,7 @@ def create_session(user_id: int) -> str:
     return token
 
 
+# Extract the session token from the Authorization Bearer header or session_token cookie.
 def _extract_token(
     session_token: Optional[str] = Cookie(default=None),
     authorization: Optional[str] = Header(default=None),
@@ -392,6 +406,7 @@ def _extract_token(
     return session_token
 
 
+# Look up and return the currently signed-in user for the given session token, or None.
 def get_current_user(token: Optional[str] = Depends(_extract_token)) -> Optional[dict]:
     if not token:
         return None
@@ -414,12 +429,14 @@ def get_current_user(token: Optional[str] = Depends(_extract_token)) -> Optional
         conn.close()
 
 
+# FastAPI dependency that enforces authentication and raises 401 if no user is signed in.
 def require_current_user(user: Optional[dict] = Depends(get_current_user)) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Please sign in to perform this action.")
     return user
 
 
+# Insert a new pothole report record into the reports table.
 def insert_report_db(report: dict) -> None:
     conn = db_connect()
     try:
@@ -463,6 +480,7 @@ def insert_report_db(report: dict) -> None:
         conn.close()
 
 
+# Fetch pothole reports ordered newest-first, optionally filtered to the current user.
 def list_reports_db(current_user_id: Optional[int] = None, only_mine: bool = False) -> list[dict]:
     conn = db_connect()
     try:
@@ -477,6 +495,7 @@ def list_reports_db(current_user_id: Optional[int] = None, only_mine: bool = Fal
         conn.close()
 
 
+# Delete a report by ID after verifying it exists and belongs to the current user.
 def delete_report_db(report_id: str, current_user_id: int) -> None:
     conn = db_connect()
     try:
@@ -493,6 +512,7 @@ def delete_report_db(report_id: str, current_user_id: int) -> None:
         conn.close()
 
 
+# Classify pothole severity (None, Low, Moderate, High) from detection count and largest box area ratio.
 def compute_severity(boxes, img_w: int, img_h: int) -> str:
     if len(boxes) == 0:
         return "None"
@@ -509,12 +529,14 @@ def compute_severity(boxes, img_w: int, img_h: int) -> str:
     return "Low"
 
 
+# Format a duration in seconds as MM:SS.s for video detection timestamps.
 def _format_timestamp(seconds: float) -> str:
     mins = int(seconds // 60)
     secs = seconds % 60
     return f"{mins:02d}:{secs:04.1f}"
 
 
+# Read a video file with OpenCV and return its duration in seconds, or None on failure.
 def get_video_duration(video_path: Path) -> Optional[float]:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -529,6 +551,7 @@ def get_video_duration(video_path: Path) -> Optional[float]:
         cap.release()
 
 
+# Group consecutive detection timestamps within max_gap seconds into readable time range strings.
 def _merge_timestamp_ranges(timestamps: list[float], max_gap: float = 1.0) -> list[str]:
     if not timestamps:
         return []
@@ -548,6 +571,7 @@ def _merge_timestamp_ranges(timestamps: list[float], max_gap: float = 1.0) -> li
     return ranges
 
 
+# Sample video frames, run YOLO pothole detection, filter isolated false positives, and save annotated frames.
 def detect_potholes_in_video(video_path: Path, annotated_path: Path, conf: float, report_id: str) -> dict:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -682,6 +706,7 @@ class LoginRequest(BaseModel):
     password: str
 
 
+# Register a new user account, create a session, and set the session_token cookie.
 @app.post("/api/auth/register")
 def register_user(payload: RegisterRequest, response: Response):
     username = payload.username.strip()
@@ -693,8 +718,8 @@ def register_user(payload: RegisterRequest, response: Response):
     if len(payload.password) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
 
-    pw_hash = hash_password(payload.password)
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    pw_hash = hash_password(payload.password) 
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S") 
     conn = db_connect()
     try:
         cur = conn.cursor()
@@ -715,6 +740,7 @@ def register_user(payload: RegisterRequest, response: Response):
     return {"user": {"id": user_id, "username": username, "email": email}, "token": token}
 
 
+# Authenticate a user by username/email and password, create a session, and set the session_token cookie.
 @app.post("/api/auth/login")
 def login_user(payload: LoginRequest, response: Response):
     ident = payload.username_or_email.strip()
@@ -737,6 +763,7 @@ def login_user(payload: LoginRequest, response: Response):
     return {"user": {"id": user["id"], "username": user["username"], "email": user["email"]}, "token": token}
 
 
+# Invalidate the current session in the database and clear the session_token cookie.
 @app.post("/api/auth/logout")
 def logout_user(response: Response, token: Optional[str] = Depends(_extract_token)):
     if token:
@@ -751,22 +778,26 @@ def logout_user(response: Response, token: Optional[str] = Depends(_extract_toke
     return {"ok": True}
 
 
+# Return the currently authenticated user, or null if not signed in.
 @app.get("/api/auth/me")
 def auth_me(user: Optional[dict] = Depends(get_current_user)):
     return {"user": user}
 
 
+# Serve the main frontend HTML page.
 @app.get("/")
 def home():
     return FileResponse(str(STATIC_DIR / "index.html"))
 
 
+# Return all pothole reports (or only the current user's reports when mine=true).
 @app.get("/api/reports")
 def get_reports(mine: bool = False, user: Optional[dict] = Depends(get_current_user)):
     uid = user["id"] if user else None
     return {"reports": list_reports_db(current_user_id=uid, only_mine=mine)}
 
 
+# Inspect an uploaded photo or video to extract EXIF GPS/metadata, video duration, or matched GPS log coordinates.
 @app.post("/api/extract-gps")
 async def api_extract_gps(
     file: UploadFile = File(...),
@@ -811,6 +842,7 @@ async def api_extract_gps(
     return meta
 
 
+# Receive an uploaded photo or video, resolve GPS, run YOLO pothole detection, and save the report to the DB.
 @app.post("/api/report")
 async def create_report(
     file: UploadFile = File(...),
@@ -871,12 +903,12 @@ async def create_report(
     else:
         results = model.predict(source=str(upload_path), conf=conf, classes=[0], device=0, verbose=False)
         res = results[0]
-        res.save(filename=str(annotated_path))
+        res.save(filename=str(annotated_path)) 
         img_h, img_w = res.orig_shape
         boxes = res.boxes
         pothole_count = len(boxes)
         max_conf = round(max([float(c) for c in boxes.conf], default=0.0), 3)
-        severity = compute_severity(boxes, img_w, img_h)
+        severity = compute_severity(boxes, img_w, img_h) 
         report_extra = {
             "media_type": "image",
         }
@@ -905,6 +937,7 @@ async def create_report(
     return {"report": report}
 
 
+# Delete a pothole report owned by the currently signed-in user.
 @app.delete("/api/reports/{report_id}")
 def delete_report(report_id: str, user: dict = Depends(require_current_user)):
     delete_report_db(report_id, user["id"])

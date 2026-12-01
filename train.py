@@ -15,7 +15,7 @@ settings.update({
 
 def main():
     weights_dir = project_root / "weights"
-    weights_dir.mkdir(parents=True, exist_ok=True)
+    weights_dir.mkdir(parents=True, exist_ok=True) 
     base_weights = weights_dir / "yolov8s.pt"
 
     # Load pretrained YOLOv8s (downloads to weights_dir if not present)

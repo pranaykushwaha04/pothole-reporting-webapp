@@ -7,8 +7,8 @@ os.environ["YOLO_CONFIG_DIR"] = str(project_root / ".ultralytics")
 from ultralytics import YOLO, settings
 
 settings.update({
-    "datasets_dir": str(project_root / "cache"),
-    "weights_dir": str(project_root / "weights"),
+    "datasets_dir": str(project_root / "cache"), 
+    "weights_dir": str(project_root / "weights"), 
     "runs_dir": str(project_root / "runs"),
 })
 

@@ -167,6 +167,7 @@
     const markersLayer = L.layerGroup().addTo(map);
     let draftMarker = null;
 
+    // Set latitude/longitude inputs and place a draft marker when the user clicks on the map.
     map.on('click', (e) => {
       const lat = e.latlng.lat.toFixed(6);
       const lon = e.latlng.lng.toFixed(6);
@@ -179,10 +180,12 @@
       draftMarker = L.marker([lat, lon]).addTo(map).bindPopup('Selected Report Location').openPopup();
     });
 
+    // Update the displayed confidence threshold value when the slider moves.
     document.getElementById('confInput').addEventListener('input', (e) => {
       document.getElementById('confVal').textContent = e.target.value;
     });
 
+    // Upload the selected photo/video (and optional GPS log) to /api/extract-gps to auto-fill coordinates and validate video duration.
     async function inspectFiles() {
       const file = document.getElementById('photoInput').files[0];
       const gpsLog = document.getElementById('gpsLogInput').files[0];
@@ -228,6 +231,7 @@
     document.getElementById('photoInput').addEventListener('change', inspectFiles);
     document.getElementById('gpsLogInput').addEventListener('change', inspectFiles);
 
+    // Request the user's current coordinates via the browser Geolocation API and update the form and map.
     function useBrowserGps() {
       const st = document.getElementById('gpsStatus');
       const btn = document.getElementById('useGpsBtn');
@@ -267,16 +271,19 @@
     let onlyMine = false;
     let authMode = 'login';
 
+    // Open the login/register modal in the requested mode and clear any previous error message.
     function openAuthModal(mode = 'login') {
       switchAuthMode(mode);
       document.getElementById('authError').textContent = '';
       document.getElementById('authModal').classList.add('open');
     }
 
+    // Hide the login/register modal.
     function closeAuthModal() {
       document.getElementById('authModal').classList.remove('open');
     }
 
+    // Toggle the auth modal UI between Sign In and Create Account modes.
     function switchAuthMode(mode) {
       authMode = mode;
       const isReg = mode === 'register';
@@ -289,6 +296,7 @@
       document.getElementById('authTabReg').classList.toggle('active', isReg);
     }
 
+    // Fetch /api/auth/me to sync currentUser state and update the header auth bar and My Reports tab.
     async function refreshAuth() {
       const res = await fetch('/api/auth/me');
       const data = await res.json();
@@ -310,12 +318,14 @@
       }
     }
 
+    // Sign out via /api/auth/logout, then refresh auth state and the reports list.
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
       await refreshAuth();
       await loadReports();
     }
 
+    // Switch between All Reports and My Reports tabs and reload the list.
     function setFilter(mine) {
       onlyMine = mine;
       document.getElementById('tabAll').classList.toggle('active', !mine);
@@ -323,6 +333,7 @@
       loadReports();
     }
 
+    // Submit login or registration credentials to the backend and refresh the UI on success.
     document.getElementById('authForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('authError');
@@ -353,6 +364,7 @@
       await loadReports();
     });
 
+    // Return the hex color used for map circle markers based on pothole severity.
     function severityColor(sev) {
       if (sev === 'High') return '#ef4444';
       if (sev === 'Moderate') return '#f59e0b';
@@ -360,6 +372,7 @@
       return '#94a3b8';
     }
 
+    // Fetch reports from /api/reports, update summary stats, render map markers, and populate report cards.
     async function loadReports() {
       const res = await fetch(`/api/reports?mine=${onlyMine ? 'true' : 'false'}`);
       const { reports } = await res.json();
@@ -417,11 +430,13 @@
       });
     }
 
+    // Delete a user-owned report via DELETE /api/reports/{id} and reload the reports list.
     async function deleteReport(id) {
       await fetch(`/api/reports/${id}`, { method: 'DELETE' });
       loadReports();
     }
 
+    // Submit the pothole photo/video, GPS, and settings to /api/report, then display the AI result and refresh the map.
     document.getElementById('reportForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!currentUser) {
@@ -491,6 +506,7 @@
       }
     });
 
+    // Open the modal displaying all detected pothole frames from a video report.
     function openFramesModal(frames) {
       const modal = document.getElementById('framesModal');
       const grid = document.getElementById('framesModalGrid');
@@ -507,6 +523,7 @@
       modal.classList.add('open');
     }
 
+    // Hide the detected video frames modal.
     function closeFramesModal() {
       document.getElementById('framesModal').classList.remove('open');
     }
